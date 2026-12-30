@@ -1,0 +1,10 @@
+{% regroup fields by section_label as sections %}
+{% for section in sections %}
+<div class="config-field-section">
+    {% if section.grouper %}<h3 class="config-section-heading">{{ section.grouper }}</h3>{% endif %}
+    {% if section_header_template %}{% include section_header_template %}{% endif %}
+    <div class="plugin-config-grid">
+        {% for field in section.list %}{% include field.template|default:"plugins/config_field.html" %}{% endfor %}
+    </div>
+</div>
+{% endfor %}

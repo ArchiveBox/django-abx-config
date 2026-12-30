@@ -1,0 +1,32 @@
+[project]
+name = "django-abxconfig"
+version = "0.1.0"
+description = "Typed settings from files, environment variables and database values, with Django forms"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "django>=5.2",
+    "pydantic-settings>=2.10",
+    "django-key-value-editor @ https://github.com/ArchiveBox/django-key-value-editor/archive/9d9ad7949055f5b46c212b8c571bf77f1e433cc1.tar.gz",
+]
+
+[project.urls]
+Source = "https://github.com/ArchiveBox/django-abxconfig"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff", "pytest-django", "playwright"]
+
+[build-system]
+requires = ["uv_build>=0.11.11,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.ruff]
+line-length = 140
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "settings"
+pythonpath = ["tests"]

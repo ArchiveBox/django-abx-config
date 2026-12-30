@@ -1,0 +1,14 @@
+{% extends 'django_key_value_editor/plugin_config_grid.html' %}
+
+{% block fields %}
+    {% if plugin.config_fields %}
+        {% include 'django_abxconfig/config_field_sections.html' with fields=plugin.primary_fields %}
+        {% if plugin.advanced_fields %}
+            <details class="plugin-advanced"{% if not plugin.primary_fields %} open{% endif %}>
+                <summary>Advanced · {{ plugin.advanced_fields|length }}</summary>
+                {% include 'django_abxconfig/config_field_sections.html' with fields=plugin.advanced_fields %}
+            </details>
+        {% endif %}
+    {% endif %}
+    {% block links %}{% endblock %}
+{% endblock %}
