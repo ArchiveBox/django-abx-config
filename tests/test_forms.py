@@ -152,3 +152,22 @@ def test_out_of_range_settings_keep_saved_values(client):
     assert response.status_code == 200
     assert "Must be at least 0." in response.content.decode()
     assert client.session["config"] == {"SESSION_COOKIE_AGE": 604800}
+
+
+def test_form_keeps_saved_settings_owned_by_another_form():
+    from django.http import QueryDict
+
+    class UploadSettingsForm(SettingsForm):
+        def should_clean_config_key(self, key):
+            return key.startswith("FILE_UPLOAD_")
+
+    data = QueryDict(mutable=True)
+    data.update(
+        settings_editor="1",
+        plugin_config__sessions__SESSION_COOKIE_SECURE="false",
+        plugin_config__uploads__FILE_UPLOAD_MAX_MEMORY_SIZE="5242880",
+    )
+    data.setlist("settings_changed", ["SESSION_COOKIE_SECURE", "FILE_UPLOAD_MAX_MEMORY_SIZE"])
+    form = UploadSettingsForm(data, initial={"config": {"SESSION_COOKIE_SECURE": True}})
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["config"] == {"SESSION_COOKIE_SECURE": True, "FILE_UPLOAD_MAX_MEMORY_SIZE": 5242880}

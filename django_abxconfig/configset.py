@@ -29,7 +29,7 @@ _PARSED_INI_CONFIG: tuple[Path, str, dict[str, Any], tuple[int, ...], float] | N
 
 
 def read_ini_config(config_path: str | Path) -> dict[str, Any]:
-    """Read and flatten an INI config file."""
+    """Read an INI file into a single dictionary of settings, with uppercase keys."""
     global _PARSED_INI_CONFIG
     config_path = Path(config_path)
     parsed = _PARSED_INI_CONFIG
@@ -59,7 +59,9 @@ def read_ini_config(config_path: str | Path) -> dict[str, Any]:
 
 
 def render_config_file_content(config: Mapping[str, Any], *, section_for_key: Callable[[str], str], header: str = "") -> str:
-    """Group flat settings into sections for the file mirror."""
+    """Call before saving settings to disk. The supplied function picks a section for each key. Write the returned INI
+    text to the file your application loads.
+    """
     parser = CaseConfigParser()
     for name, value in sorted(config.items()):
         key = name.upper()
@@ -97,7 +99,7 @@ def _read_env_values(source: EnvSettingsSource) -> dict[str, Any]:
 
 
 class IniConfigSettingsSource(PydanticBaseSettingsSource):
-    """Flatten all INI sections into a single namespace."""
+    # Flatten all INI sections into a single namespace.
 
     def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:
         config_vals = self._load_config_file()
@@ -117,12 +119,11 @@ class IniConfigSettingsSource(PydanticBaseSettingsSource):
 
 @cache
 def _config_decoder(settings_cls: type[BaseModel]) -> tuple[IniConfigSettingsSource, frozenset[str]]:
-    """Return a JSON decoder and the dict/list-typed field names for a config model.
-
-    Both depend only on the class's fields, which are fixed once the model is built,
-    yet building the source and classifying every annotation cost more than the
-    decoding itself on each get_config() call.
-    """
+    # Return a JSON decoder and the dict/list-typed field names for a config model.
+    #
+    # Both depend only on the class's fields, which are fixed once the model is built,
+    # yet building the source and classifying every annotation cost more than the
+    # decoding itself on each get_config() call.
     # Decoding uses only BaseModel.model_fields/model_config, not source loading.
     decoder = IniConfigSettingsSource(cast(type[BaseSettings], settings_cls))
     complex_fields = frozenset(name for name, field in settings_cls.model_fields.items() if decoder.field_is_complex(field))
@@ -135,7 +136,7 @@ def decode_config_inputs(
     *,
     decode_unknown_json: bool = False,
 ) -> dict[str, Any]:
-    """Decode string-only config values once at the boundary to typed config."""
+    # Decode JSON strings for list and dictionary fields before the settings model validates them.
     decoder, complex_fields = _config_decoder(settings_cls)
     decoded: dict[str, Any] = dict(config)
     for source_key, raw in list(decoded.items()):
@@ -158,7 +159,9 @@ def decode_config_inputs(
 
 
 class BaseConfigSet(BaseModel):
-    """Typed configuration validated separately from source loading."""
+    """Define a subclass with typed fields and defaults. Call `get_config()` at startup or when settings change. Each
+    call builds a new validated object, so code holding an earlier object keeps its previous values.
+    """
 
     model_config = SettingsConfigDict(
         # Most sections only supply fields to the merged model. Compile a
@@ -196,7 +199,7 @@ class BaseConfigSet(BaseModel):
 
     @classmethod
     def environment_config(cls) -> dict[str, Any]:
-        """Decode explicitly supplied values without loading defaults."""
+        # Return only settings supplied by environment variables, with aliases resolved and JSON values decoded.
         source = EnvSettingsSource(cast(type[BaseSettings], cls))
         # Each merged model can declare different aliases. Never inherit a
         # parent model's cache, or share nested values with the caller.
@@ -228,7 +231,9 @@ class BaseConfigSet(BaseModel):
         include_env: bool = True,
         include_file: bool = True,
     ) -> Self:
-        """Use a database mapping when available, otherwise the configured file."""
+        """Start with `persisted` values or read the configured file if that argument is omitted. Apply overrides, then
+        environment variables. Even an empty persisted dictionary takes precedence over the file.
+        """
         # Even an empty row is authoritative. The file can be a stale mirror.
         if persisted is None and include_file and cls.config_path is not None:
             persisted = cls.load_from_file(cls.config_path)
@@ -244,7 +249,8 @@ class BaseConfigSet(BaseModel):
     def find_config_source(
         cls, key: str, merged_config: Mapping[str, Any] | Self, source_inputs: tuple[tuple[str, Mapping[str, Any]], ...]
     ) -> str:
-        """Use the same alias order and fallback chain when labelling settings."""
+        # Return the label of the first source that supplied a setting. Pass sources in priority order. The lookup follows
+        # aliases and matching fallback values.
         if key in cls.runtime_reporting_config_keys:
             return "Environment" if any(source == "Environment" and key in inputs for source, inputs in source_inputs) else "Derived"
         candidate = key
@@ -274,9 +280,7 @@ class BaseConfigSet(BaseModel):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """
-        Define the order of settings sources (first = highest priority).
-        """
+        # Define the order of settings sources (first = highest priority).
         from pydantic_settings import InitSettingsSource
 
         # Use the same decoded environment as get_config. InitSettingsSource
@@ -290,7 +294,7 @@ class BaseConfigSet(BaseModel):
 
     @classmethod
     def load_from_file(cls, config_path: Path) -> dict[str, Any]:
-        """Load config values from INI file."""
+        # Read an INI file. Override this method to support another file format.
         return read_ini_config(config_path)
 
     def __getitem__(self, key: str) -> Any:
@@ -336,6 +340,7 @@ class BaseConfigSet(BaseModel):
         return default
 
     def as_dict(self) -> dict[str, Any]:
+        # Return settings as a dictionary, including extra values stored on the model.
         data = self.model_dump()
         for key in self.computed_config_keys:
             data[key] = getattr(self, key)

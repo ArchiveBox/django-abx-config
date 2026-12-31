@@ -1,6 +1,7 @@
 import json
 import re
 from collections.abc import Mapping
+from functools import cached_property
 from typing import Any, cast
 
 from django import forms
@@ -14,7 +15,7 @@ _SENSITIVE_CONFIG_KEY_NEEDLES = ("TOKEN", "SECRET", "API_KEY", "APIKEY", "PASSWO
 
 
 def config_quantity_unit(config_key: str, description: str) -> str:
-    """Both the settings page and per-record overrides store the same base units."""
+    # Both the settings page and per-record overrides store the same base units.
     if config_key.endswith("_BYTES") or re.search(r"\bbytes\b", description, re.IGNORECASE):
         return "B"
     if "TIMEOUT" in config_key or (
@@ -30,6 +31,7 @@ def _same_config_value(left: Any, right: Any) -> bool:
 
 
 def coerce_config_value(raw_value: Any, schema: Mapping[str, Any]) -> Any:
+    # Convert submitted form text to the type in a JSON Schema property and check the declared numeric limits.
     types = schema_types(schema)
     if raw_value == "" and "null" in types:
         return None
@@ -107,19 +109,28 @@ def coerce_config_value(raw_value: Any, schema: Mapping[str, Any]) -> Any:
 
 
 class ConfigFormMixin(forms.BaseForm):
-    """Show JSON Schema settings and save only edited overrides."""
+    """Mix this into a Django form to edit settings for one record. Supply field definitions in `settings_schemas()`
+    and inherited values in `resolve_settings()`. On display, `config_groups()` builds the controls. On submission,
+    save the dictionary returned by `merge_settings()`.
+    """
 
-    environment_keys: Mapping[str, str] = {}
     settings_sources: Mapping[str, str] = {}
     input_prefix = "plugin_config__"
 
     def settings_schemas(self) -> Mapping[str, Mapping[str, Any]]:
+        # Return the settings schemas that supply field names, labels and input types for this form.
         raise NotImplementedError
 
     def resolve_settings(self, config: dict[str, Any]) -> BaseConfigSet:
+        # Return the effective settings for a dictionary of overrides, including any inherited values.
         raise NotImplementedError
 
-    def is_sensitive_config_key(self, key: str) -> bool:
+    @cached_property
+    def environment_keys(self) -> dict[str, str]:
+        return {}
+
+    @staticmethod
+    def is_sensitive_config_key(key: str) -> bool:
         return any(needle in key.upper() for needle in _SENSITIVE_CONFIG_KEY_NEEDLES)
 
     def config_input_name(self, group: str, key: str) -> str:
@@ -130,8 +141,19 @@ class ConfigFormMixin(forms.BaseForm):
             return [value for value in cast(QueryDict, self.data).getlist(name) if value != ""]
         return self.data.get(name)
 
+    def should_clean_config_key(self, key: str) -> bool:
+        # A host can display a setting here but let a different form own edits.
+        return True
+
+    def merge_overrides(self, merged: dict[str, Any], overrides: dict[str, Any], changed: list[str] | None) -> None:
+        # Apply related selections before resolving inherited values. A selection
+        # can change which defaults the resolver would otherwise remove below.
+        merged.update(overrides)
+
     def merge_settings(self, config, inherited):
-        """Patch only edited fields; opening and saving never pins inherited defaults."""
+        """Apply submitted edits to a copy of the saved overrides. Unchanged settings continue to follow inherited defaults
+        when those defaults change.
+        """
         merged = dict(config or {})
         changed = cast(QueryDict, self.data).getlist("settings_changed") if "settings_editor" in self.data else None
         overrides = self.clean_config_overrides(inherited, omit_inherited=False)
@@ -141,6 +163,10 @@ class ConfigFormMixin(forms.BaseForm):
                 if key in self.environment_keys or name not in self.data or (changed is not None and key not in changed):
                     continue
 
+                # Ignore the same keys in both passes. A submitted but excluded
+                # key would otherwise erase its saved value below.
+                if not self.should_clean_config_key(key):
+                    continue
                 if (prop.get("x-sensitive") or prop.get("writeOnly") or self.is_sensitive_config_key(key)) and self.data.get(name) in (
                     "",
                     SENSITIVE_CONFIG_VALUE_REDACTED,
@@ -154,7 +180,7 @@ class ConfigFormMixin(forms.BaseForm):
                     except (TypeError, ValueError, forms.ValidationError):
                         pass  # The field cleaner reports this error.
                 merged.pop(key, None)
-        merged.update(overrides)
+        self.merge_overrides(merged, overrides, changed)
         from pydantic import ValidationError
 
         try:
@@ -213,6 +239,7 @@ class ConfigFormMixin(forms.BaseForm):
         *,
         omit_inherited: bool = True,
     ) -> dict[str, Any]:
+        # Validate submitted settings and return the overrides to store on the record.
         if not self.is_bound:
             return {}
 
@@ -229,6 +256,8 @@ class ConfigFormMixin(forms.BaseForm):
                 if input_name not in self.data or config_key in self.environment_keys:
                     continue
                 if changed is not None and config_key not in changed:
+                    continue
+                if not self.should_clean_config_key(config_key):
                     continue
                 raw_value: Any = self.submitted_setting(input_name, prop_schema)
 
@@ -273,6 +302,7 @@ class ConfigFormMixin(forms.BaseForm):
         return overrides
 
     def config_groups(self, runtime_config: Mapping[str, Any] | BaseConfigSet) -> list[dict[str, Any]]:
+        # Build groups of controls for a settings panel from the resolved settings.
         panels = []
         for name, schema in self.settings_schemas().items():
             fields = [self.build_config_field(name, key, prop, runtime_config) for key, prop in schema.get("properties", {}).items()]
