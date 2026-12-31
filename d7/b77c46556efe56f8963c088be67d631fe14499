@@ -1,0 +1,38 @@
+django_abx_config/templates/django_abx_config/plugin_config_grid.html
+  s_4d5480e7cb9b7a::t_85239245e72ab6 1-14
+tests/test_core_config.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 7,89,127
+pyproject.toml
+  s_4d5480e7cb9b7a::t_85239245e72ab6 2,16
+tests/test_forms.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 15-16,93
+django_abx_config/forms.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 1-320
+django_abx_config/__init__.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 1-13
+tests/settings.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 5
+README.md
+  s_4d5480e7cb9b7a::t_85239245e72ab6 1,3,14,19,26,54,57,59,70
+  s_4d5480e7cb9b7a::t_aa0e16a65b1453 76,82,88,95,100,117
+django_abx_config/configset.py
+  s_4d5480e7cb9b7a::t_85239245e72ab6 1-356
+uv.lock
+  s_4d5480e7cb9b7a::t_63a3ecac2b6dd5 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7b77c46556efe56f8963c088be67d631fe14499",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
