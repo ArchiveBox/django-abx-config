@@ -1,0 +1,23 @@
+.github/workflows/tests.yml
+  s_5417c6eeda1296::t_4c6dee5d152661 25-27
+pyproject.toml
+  s_5417c6eeda1296::t_ff3bf8cd146bc7 12
+uv.lock
+  s_5417c6eeda1296::t_8026604ce047ee 2,92,107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9f806b3aaaa611c6d98d26a373fbf7c009f7cc4",
+  "prompts": {},
+  "sessions": {
+    "s_5417c6eeda1296": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cdb7-8314-7dd3-81be-4004fa6d3c88",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
