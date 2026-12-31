@@ -17,7 +17,7 @@ from pydantic_settings import BaseSettings, EnvSettingsSource, PydanticBaseSetti
 
 class CaseConfigParser(ConfigParser):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        # Values are literal: "%" is common in yt-dlp templates, LDAP filters and URL escapes.
+        # Values are literal: "%" is common in format strings, LDAP filters and URL escapes.
         kwargs["interpolation"] = None
         super().__init__(*args, **kwargs)
 
