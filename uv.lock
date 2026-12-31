@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.12'",
@@ -89,7 +89,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2" },
-    { name = "django-key-value-editor", url = "https://github.com/ArchiveBox/django-key-value-editor/archive/b833afd48ed41b3c23f071d4c8c272f000f5b70c.tar.gz" },
+    { name = "django-key-value-editor", git = "https://github.com/ArchiveBox/django-key-value-editor.git?rev=main" },
     { name = "pydantic-settings", specifier = ">=2.10" },
 ]
 
@@ -104,15 +104,11 @@ dev = [
 [[package]]
 name = "django-key-value-editor"
 version = "0.1.0"
-source = { url = "https://github.com/ArchiveBox/django-key-value-editor/archive/b833afd48ed41b3c23f071d4c8c272f000f5b70c.tar.gz" }
+source = { git = "https://github.com/ArchiveBox/django-key-value-editor.git?rev=main#a2470e94bb9e371adef2593df3a19a5ae1811c90" }
 dependencies = [
     { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { hash = "sha256:ceac1d29956cb1c9a7563d086fb71ea285d72c4410992f5153726140444f73ce" }
-
-[package.metadata]
-requires-dist = [{ name = "django", specifier = ">=5.2" }]
 
 [[package]]
 name = "greenlet"

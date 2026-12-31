@@ -9,7 +9,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "django>=5.2",
     "pydantic-settings>=2.10",
-    "django-key-value-editor @ https://github.com/ArchiveBox/django-key-value-editor/archive/b833afd48ed41b3c23f071d4c8c272f000f5b70c.tar.gz",
+    "django-key-value-editor @ git+https://github.com/ArchiveBox/django-key-value-editor.git@main",
 ]
 
 [project.urls]
