@@ -12,8 +12,8 @@ from django.urls import path
 from playwright.sync_api import expect, sync_playwright
 from pydantic import Field
 
-from django_abxconfig.configset import BaseConfigSet
-from django_abxconfig.forms import ConfigFormMixin
+from django_abx_config.configset import BaseConfigSet
+from django_abx_config.forms import ConfigFormMixin
 
 
 class SessionConfig(BaseConfigSet):
@@ -90,7 +90,7 @@ def panels(request):
         <script defer src="{% static 'plugins/config-quantity.js' %}"></script>
         <script defer src="{% static 'plugins/config.js' %}"></script>
         <form method="post">{% csrf_token %}{{ form.errors }}
-            {% include "django_abxconfig/plugin_config_grid.html" %}
+            {% include "django_abx_config/plugin_config_grid.html" %}
             <p><button type="submit">Save</button></p>
         </form>
     """)

@@ -1,5 +1,5 @@
 [project]
-name = "django-abxconfig"
+name = "django-abx-config"
 version = "0.1.0"
 description = "Typed settings from files, environment variables and database values, with Django forms"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.urls]
-Source = "https://github.com/ArchiveBox/django-abxconfig"
+Source = "https://github.com/ArchiveBox/django-abx-config"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff", "pytest-django", "playwright"]

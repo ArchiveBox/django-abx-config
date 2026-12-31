@@ -4,7 +4,7 @@ from typing import ClassVar
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
-from django_abxconfig.configset import BaseConfigSet, decode_config_inputs
+from django_abx_config.configset import BaseConfigSet, decode_config_inputs
 
 
 class EmailConfig(BaseConfigSet):
@@ -86,7 +86,7 @@ def test_unchanged_config_file_reuses_recent_read(tmp_path):
     import sys
     import time
 
-    from django_abxconfig.configset import read_ini_config
+    from django_abx_config.configset import read_ini_config
 
     path = tmp_path / "server.conf"
     path.write_text("[EMAIL]\nEMAIL_TIMEOUT = 71\n")
@@ -124,7 +124,7 @@ def test_persisted_aliases_and_source_labels():
 
 
 def test_render_config_file_content(tmp_path):
-    from django_abxconfig.configset import render_config_file_content
+    from django_abx_config.configset import render_config_file_content
 
     class Settings(EmailConfig):
         config_path = tmp_path / "mail.conf"

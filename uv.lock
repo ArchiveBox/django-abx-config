@@ -68,7 +68,7 @@ wheels = [
 ]
 
 [[package]]
-name = "django-abxconfig"
+name = "django-abx-config"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
