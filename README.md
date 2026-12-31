@@ -4,11 +4,12 @@
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-⚙️ **Load settings from an INI file, a database record and environment variables.** Define defaults and types once. The same definitions validate values and generate editable Django forms.
+⚙️ **Give administrators a settings page while keeping deployment settings under your control.** Define types, defaults and limits once. Use them to validate values from a file, a database record or environment variables and to build Django forms.
 
-- Show which settings come from the environment so administrators know where to change them.
-- Save only the settings a user edits. Other settings keep following the defaults.
-- Turn time limits, file sizes and choices into sliders, switches and dropdowns.
+- **Trace a value** to its source. Show whether a timeout comes from the environment, a saved override or a default.
+- **Save only edits.** Restoring the inherited value removes the override, so a future change to the default takes effect.
+- **Group settings into panels.** Use switches and dropdowns for common choices, sliders for time and file sizes, and **Advanced** for less frequent edits.
+- **Keep sensitive fields private.** Mask passwords and tokens, preserve unchanged secrets and protect settings controlled by the environment.
 
 ![Session lifetime and the source of the saved value](https://raw.githubusercontent.com/ArchiveBox/django-abxconfig/main/docs/images/sessions.png)
 
@@ -33,6 +34,10 @@
 
    config = EmailConfig.get_config()
    print(config.EMAIL_TIMEOUT)
+
+   # Preview the saved mail settings with a longer timeout.
+   saved = {"EMAIL_PORT": "587"}
+   preview = EmailConfig.get_config(persisted=saved, overrides={"EMAIL_TIMEOUT": 90})
    ```
 
    ```mermaid
@@ -78,16 +83,12 @@ Each field can select its own template. The default is `plugins/config_field.htm
 
 Read an INI file into a single dictionary of settings, with uppercase keys.
 
-`read_ini_config(config_path: str | Path) -> dict[str, Any]`
-
 ### `render_config_file_content`
 
 [`from django_abxconfig.configset import render_config_file_content`](https://github.com/ArchiveBox/django-abxconfig/blob/main/django_abxconfig/configset.py#L61)
 
 Call before saving settings to disk. The supplied function picks a section for each key. Write the returned INI
 text to the file your application loads.
-
-`render_config_file_content(config, *, section_for_key, header='')`
 
 ### `BaseConfigSet`
 
@@ -96,12 +97,20 @@ text to the file your application loads.
 Define a subclass with typed fields and defaults. Call [`get_config()`](#baseconfigsetget_config) at startup or when settings change. Each
 call builds a new validated object, so code holding an earlier object keeps its previous values.
 
+- `load_from_file()` reads INI by default. Override it for [JSON settings](https://github.com/ArchiveBox/django-abxconfig/blob/main/tests/test_core_config.py#L142).
+- Declare `x-aliases` in `properties` to accept an existing setting name alongside a new one.
+- `find_config_source()` follows aliases and matching fallback values. Pass the sources in priority order.
+
+```python
+sources = (("Environment", EmailConfig.environment_config()), ("Database", saved))
+current = EmailConfig.get_config(persisted=saved)
+source = EmailConfig.find_config_source("EMAIL_PORT", current, sources)
+```
+
 #### `BaseConfigSet.get_config`
 
 Start with `persisted` values or read the configured file if that argument is omitted. Apply overrides, then
 environment variables. Even an empty persisted dictionary takes precedence over the file.
-
-`get_config(*, persisted=None, overrides=None, include_env=True, include_file=True)`
 
 ### `ConfigFormMixin`
 
@@ -111,9 +120,11 @@ Mix this into a Django form to edit settings for one record. Supply field defini
 and inherited values in `resolve_settings()`. On display, `config_groups()` builds the controls. On submission,
 save the dictionary returned by [`merge_settings()`](#configformmixinmerge_settings).
 
+- Map setting names to environment variables with `environment_keys` to show their source and keep them out of form updates.
+- Set `x-advanced` to move a control into **Advanced** or `writeOnly` to mask a sensitive value.
+- Offer a selection of allowed values with `enum`. Numeric bounds, malformed JSON and conflicting edits to the same setting produce form errors.
+
 #### `ConfigFormMixin.merge_settings`
 
 Apply submitted edits to a copy of the saved overrides. Unchanged settings continue to follow inherited defaults
 when those defaults change.
-
-`merge_settings(config, inherited)`
