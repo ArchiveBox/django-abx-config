@@ -109,20 +109,29 @@ def coerce_config_value(raw_value: Any, schema: Mapping[str, Any]) -> Any:
 
 
 class ConfigFormMixin(forms.BaseForm):
-    """Mix this into a Django form to edit settings for one record. Supply field definitions in `settings_schemas()`
-    and inherited values in `resolve_settings()`. On display, `config_groups()` builds the controls. On submission,
-    save the dictionary returned by `merge_settings()`.
+    """Add a settings editor to a Django form.
+
+    - `settings_schemas()` lists the options for each panel.
+    - `resolve_settings()` determines which values apply to the record.
+    - `config_groups()` prepares the panels for display.
+    - Save the result of `merge_settings()` on the record.
+
+    - Map setting names to environment variables with `environment_keys` to show their source and keep them out
+      of form updates.
+    - Set `x-advanced` to move a control into **Advanced** or `writeOnly` to mask a sensitive value.
+    - Offer a selection of allowed values with `enum`. Numeric bounds, malformed JSON and conflicting edits to
+      the same setting produce form errors.
     """
 
     settings_sources: Mapping[str, str] = {}
     input_prefix = "plugin_config__"
 
     def settings_schemas(self) -> Mapping[str, Mapping[str, Any]]:
-        # Return the settings schemas that supply field names, labels and input types for this form.
+        """Return the settings schemas that supply field names, labels and input types for this form."""
         raise NotImplementedError
 
     def resolve_settings(self, config: dict[str, Any]) -> BaseConfigSet:
-        # Return the effective settings for a dictionary of overrides, including any inherited values.
+        """Return the effective settings for a dictionary of overrides, including any inherited values."""
         raise NotImplementedError
 
     @cached_property
@@ -151,9 +160,7 @@ class ConfigFormMixin(forms.BaseForm):
         merged.update(overrides)
 
     def merge_settings(self, config, inherited):
-        """Apply submitted edits to a copy of the saved overrides. Unchanged settings continue to follow inherited defaults
-        when those defaults change.
-        """
+        """Resetting an option removes its saved value so future changes to the default apply automatically."""
         merged = dict(config or {})
         changed = cast(QueryDict, self.data).getlist("settings_changed") if "settings_editor" in self.data else None
         overrides = self.clean_config_overrides(inherited, omit_inherited=False)
@@ -239,7 +246,7 @@ class ConfigFormMixin(forms.BaseForm):
         *,
         omit_inherited: bool = True,
     ) -> dict[str, Any]:
-        # Validate submitted settings and return the overrides to store on the record.
+        """Validate submitted settings and return the overrides to store on the record."""
         if not self.is_bound:
             return {}
 
@@ -302,7 +309,7 @@ class ConfigFormMixin(forms.BaseForm):
         return overrides
 
     def config_groups(self, runtime_config: Mapping[str, Any] | BaseConfigSet) -> list[dict[str, Any]]:
-        # Build groups of controls for a settings panel from the resolved settings.
+        """Build groups of controls for a settings panel from the resolved settings."""
         panels = []
         for name, schema in self.settings_schemas().items():
             fields = [self.build_config_field(name, key, prop, runtime_config) for key, prop in schema.get("properties", {}).items()]

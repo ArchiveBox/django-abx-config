@@ -59,8 +59,9 @@ def read_ini_config(config_path: str | Path) -> dict[str, Any]:
 
 
 def render_config_file_content(config: Mapping[str, Any], *, section_for_key: Callable[[str], str], header: str = "") -> str:
-    """Call before saving settings to disk. The supplied function picks a section for each key. Write the returned INI
-    text to the file your application loads.
+    """Return INI text ready to save. `section_for_key` receives each uppercase setting name and returns
+    the section it belongs to. Lists, tuples and dictionaries are encoded as JSON so `read_ini_config()`
+    and the settings model can load the values again.
     """
     parser = CaseConfigParser()
     for name, value in sorted(config.items()):
@@ -159,8 +160,19 @@ def decode_config_inputs(
 
 
 class BaseConfigSet(BaseModel):
-    """Define a subclass with typed fields and defaults. Call `get_config()` at startup or when settings change. Each
-    call builds a new validated object, so code holding an earlier object keeps its previous values.
+    """Declare the allowed values and defaults once. Call `get_config()` again to read changes.
+
+    - `load_from_file()` reads INI by default. Override it for [JSON settings](tests/test_core_config.py).
+    - Declare `x-aliases` in `properties` to accept an existing setting name alongside a new one.
+    - `find_config_source()` follows aliases and matching fallback values. Pass the sources in priority order.
+
+    ```python
+    sources = (
+        ("Environment", SiteConfig.environment_config()),
+        ("File", SiteConfig.load_from_file(SiteConfig.config_path)),
+    )
+    source = SiteConfig.find_config_source("TIME_ZONE", config, sources)
+    ```
     """
 
     model_config = SettingsConfigDict(
@@ -199,7 +211,7 @@ class BaseConfigSet(BaseModel):
 
     @classmethod
     def environment_config(cls) -> dict[str, Any]:
-        # Return only settings supplied by environment variables, with aliases resolved and JSON values decoded.
+        """Return only settings supplied by environment variables, with aliases resolved and JSON values decoded."""
         source = EnvSettingsSource(cast(type[BaseSettings], cls))
         # Each merged model can declare different aliases. Never inherit a
         # parent model's cache, or share nested values with the caller.
@@ -231,8 +243,9 @@ class BaseConfigSet(BaseModel):
         include_env: bool = True,
         include_file: bool = True,
     ) -> Self:
-        """Start with `persisted` values or read the configured file if that argument is omitted. Apply overrides, then
-        environment variables. Even an empty persisted dictionary takes precedence over the file.
+        """Pass database values as `persisted` or omit it to read the file.
+
+        **Priority** · Environment variables → `overrides` → database or file → defaults
         """
         # Even an empty row is authoritative. The file can be a stale mirror.
         if persisted is None and include_file and cls.config_path is not None:
@@ -249,8 +262,9 @@ class BaseConfigSet(BaseModel):
     def find_config_source(
         cls, key: str, merged_config: Mapping[str, Any] | Self, source_inputs: tuple[tuple[str, Mapping[str, Any]], ...]
     ) -> str:
-        # Return the label of the first source that supplied a setting. Pass sources in priority order. The lookup follows
-        # aliases and matching fallback values.
+        """Return the label of the first source that supplied a setting. Pass sources in priority order. The lookup follows
+        aliases and matching fallback values.
+        """
         if key in cls.runtime_reporting_config_keys:
             return "Environment" if any(source == "Environment" and key in inputs for source, inputs in source_inputs) else "Derived"
         candidate = key
@@ -294,7 +308,7 @@ class BaseConfigSet(BaseModel):
 
     @classmethod
     def load_from_file(cls, config_path: Path) -> dict[str, Any]:
-        # Read an INI file. Override this method to support another file format.
+        """Read an INI file. Override this method to support another file format."""
         return read_ini_config(config_path)
 
     def __getitem__(self, key: str) -> Any:
@@ -340,7 +354,7 @@ class BaseConfigSet(BaseModel):
         return default
 
     def as_dict(self) -> dict[str, Any]:
-        # Return settings as a dictionary, including extra values stored on the model.
+        """Return settings as a dictionary, including extra values stored on the model."""
         data = self.model_dump()
         for key in self.computed_config_keys:
             data[key] = getattr(self, key)

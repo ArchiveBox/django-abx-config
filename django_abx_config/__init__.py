@@ -2,7 +2,7 @@
 
 Pass `form.config_groups(runtime_config)` as `plugin_groups` when including
 [the settings grid](django_abx_config/templates/django_abx_config/plugin_config_grid.html).
-The grid shows primary settings first. The user expands **Advanced** to edit the remaining fields.
+Keep common settings visible and put less frequent choices under **Advanced**.
 Pass `section_template` to render a custom list of fields. Override `links` to add links for the current group.
 
 ### `config_field_sections.html`
