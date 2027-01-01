@@ -78,23 +78,63 @@ Each field can select its own template. The default is `plugins/config_field.htm
 
 [`from django_abx_config.configset import read_ini_config`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/configset.py#L31)
 
-Read an INI file into a single dictionary of settings, with uppercase keys.
+```text
+def read_ini_config(config_path: str | Path) -> dict[str, Any]: ...
+```
 
-`read_ini_config(config_path: str | Path) -> dict[str, Any]`
+Read an INI file into a single dictionary of settings, with uppercase keys.
 
 ### `render_config_file_content`
 
 [`from django_abx_config.configset import render_config_file_content`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/configset.py#L61)
 
+```text
+def render_config_file_content(
+    config: Mapping[str, Any], *, section_for_key: Callable[[str], str],
+    header: str = '',
+) -> str: ...
+```
+
 Return INI text ready to save. `section_for_key` receives each uppercase setting name and returns
 the section it belongs to. Lists, tuples and dictionaries are encoded as JSON so [`read_ini_config()`](#read_ini_config)
 and the settings model can load the values again.
 
-`render_config_file_content(config, *, section_for_key, header='')`
-
 ### `BaseConfigSet`
 
 [`from django_abx_config.configset import BaseConfigSet`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/configset.py#L162)
+
+```text
+class BaseConfigSet(BaseModel):
+    @classmethod
+    def environment_config(cls) -> dict[str, Any]: ...
+    @classmethod
+    def get_config(
+        cls, *, persisted: Mapping[str, Any] | None = None,
+        overrides: Mapping[str, Any] | None = None, include_env: bool = True,
+        include_file: bool = True,
+    ) -> Self: ...
+    @classmethod
+    def find_config_source(
+        cls, key: str, merged_config: Mapping[str, Any] | Self,
+        source_inputs: tuple[tuple[str, Mapping[str, Any]], ...],
+    ) -> str: ...
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]: ...
+    @classmethod
+    def load_from_file(cls, config_path: Path) -> dict[str, Any]: ...
+    def update(self, *args, **kwargs) -> None: ...
+    def get(self, key: str, default: Any = None) -> Any: ...
+    def as_dict(self) -> dict[str, Any]: ...
+    def items(self): ...
+    def keys(self): ...
+    def values(self): ...
+```
 
 Declare the allowed values and defaults once. Call [`get_config()`](#baseconfigsetget_config) again to read changes.
 
@@ -114,38 +154,57 @@ source = SiteConfig.find_config_source("TIME_ZONE", config, sources)
 
 Return only settings supplied by environment variables, with aliases resolved and JSON values decoded.
 
-`environment_config() -> dict[str, Any]`
-
 #### `BaseConfigSet.get_config`
 
 Pass database values as `persisted` or omit it to read the file.
 
 **Priority** · Environment variables → `overrides` → database or file → defaults
 
-`get_config(*, persisted=None, overrides=None, include_env=True, include_file=True)`
-
 #### `BaseConfigSet.find_config_source`
 
 Return the label of the first source that supplied a setting. Pass sources in priority order. The lookup follows
 aliases and matching fallback values.
 
-`find_config_source(key, merged_config, source_inputs)`
-
 #### `BaseConfigSet.load_from_file`
 
 Read an INI file. Override this method to support another file format.
-
-`load_from_file(config_path: Path) -> dict[str, Any]`
 
 #### `BaseConfigSet.as_dict`
 
 Return settings as a dictionary, including extra values stored on the model.
 
-`as_dict() -> dict[str, Any]`
-
 ### `ConfigFormMixin`
 
 [`from django_abx_config.forms import ConfigFormMixin`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/forms.py#L111)
+
+```text
+class ConfigFormMixin(forms.BaseForm):
+    def settings_schemas(self) -> Mapping[str, Mapping[str, Any]]: ...
+    def resolve_settings(self, config: dict[str, Any]) -> BaseConfigSet: ...
+    @cached_property
+    def environment_keys(self) -> dict[str, str]: ...
+    @staticmethod
+    def is_sensitive_config_key(key: str) -> bool: ...
+    def config_input_name(self, group: str, key: str) -> str: ...
+    def submitted_setting(self, name, schema): ...
+    def should_clean_config_key(self, key: str) -> bool: ...
+    def merge_overrides(
+        self, merged: dict[str, Any], overrides: dict[str, Any],
+        changed: list[str] | None,
+    ) -> None: ...
+    def merge_settings(self, config, inherited): ...
+    def build_config_field(
+        self, group: str, config_key: str, prop_schema: Mapping[str, Any],
+        runtime_config: Mapping[str, Any] | BaseConfigSet,
+    ) -> dict[str, Any]: ...
+    def clean_config_overrides(
+        self, effective_config: Mapping[str, Any] | BaseConfigSet, *,
+        omit_inherited: bool = True,
+    ) -> dict[str, Any]: ...
+    def config_groups(
+        self, runtime_config: Mapping[str, Any] | BaseConfigSet,
+    ) -> list[dict[str, Any]]: ...
+```
 
 Add a settings editor to a Django form.
 
@@ -164,28 +223,18 @@ Add a settings editor to a Django form.
 
 Return the settings schemas that supply field names, labels and input types for this form.
 
-`settings_schemas() -> Mapping[str, Mapping[str, Any]]`
-
 #### `ConfigFormMixin.resolve_settings`
 
 Return the effective settings for a dictionary of overrides, including any inherited values.
-
-`resolve_settings(config: dict[str, Any]) -> BaseConfigSet`
 
 #### `ConfigFormMixin.merge_settings`
 
 Resetting an option removes its saved value so future changes to the default apply automatically.
 
-`merge_settings(config, inherited)`
-
 #### `ConfigFormMixin.clean_config_overrides`
 
 Validate submitted settings and return the overrides to store on the record.
 
-`clean_config_overrides(effective_config, *, omit_inherited=True)`
-
 #### `ConfigFormMixin.config_groups`
 
 Build groups of controls for a settings panel from the resolved settings.
-
-`config_groups(runtime_config)`
