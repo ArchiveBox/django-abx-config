@@ -31,7 +31,7 @@ def _same_config_value(left: Any, right: Any) -> bool:
 
 
 def coerce_config_value(raw_value: Any, schema: Mapping[str, Any]) -> Any:
-    # Convert submitted form text to the type in a JSON Schema property and check the declared numeric limits.
+    """Convert submitted form text to the type in a JSON Schema property and check the declared numeric limits."""
     types = schema_types(schema)
     if raw_value == "" and "null" in types:
         return None

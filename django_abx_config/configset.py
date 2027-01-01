@@ -137,7 +137,7 @@ def decode_config_inputs(
     *,
     decode_unknown_json: bool = False,
 ) -> dict[str, Any]:
-    # Decode JSON strings for list and dictionary fields before the settings model validates them.
+    """Decode JSON strings for list and dictionary fields before the settings model validates them."""
     decoder, complex_fields = _config_decoder(settings_cls)
     decoded: dict[str, Any] = dict(config)
     for source_key, raw in list(decoded.items()):
