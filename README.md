@@ -1,15 +1,16 @@
-**django-abx-config**
+# django-abx-config
 
 [![Tests](https://github.com/ArchiveBox/django-abx-config/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ArchiveBox/django-abx-config/actions/workflows/tests.yml)
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-⚙️ **Give administrators a settings page while keeping deployment settings under your control.** Define types, defaults and limits once. Use them to validate values from a file, a database record or environment variables and to build Django forms.
+⚙️ **Manage Django settings through a web interface, configuration files, environment variables or a database.**
 
-- **Trace a value** to its source. Show whether a timeout comes from the environment, a saved override or a default.
-- **Save only edits.** Restoring the inherited value removes the override, so a future change to the default takes effect.
-- **Group settings into panels.** Use switches and dropdowns for common choices, sliders for time and file sizes, and **Advanced** for less frequent edits.
-- **Keep sensitive fields private.** Mask passwords and tokens, preserve unchanged secrets and protect settings controlled by the environment.
+- Edit settings with switches, menus and sliders.
+- See where each value comes from.
+- Save changes to the database or restore defaults.
+- Make settings supplied by environment variables read-only.
+- Mask passwords and tokens.
 
 ![Session lifetime and the source of the saved value](https://raw.githubusercontent.com/ArchiveBox/django-abx-config/main/docs/images/sessions.png)
 
@@ -19,31 +20,27 @@
    uv add git+https://github.com/ArchiveBox/django-abx-config.git
    ```
 
-2. **Load settings**
+2. **Define defaults and load settings**
 
    ```python
    from pathlib import Path
+
    from django_abx_config.configset import BaseConfigSet
 
 
-   class EmailConfig(BaseConfigSet):
-       config_path = Path("email.conf")
-       EMAIL_PORT: int = 25
-       EMAIL_TIMEOUT: int = 60
+   class SiteConfig(BaseConfigSet):
+       config_path = Path("site.conf")
+       LANGUAGE_CODE: str = "en"
+       TIME_ZONE: str = "UTC"
 
 
-   config = EmailConfig.get_config()
-   print(config.EMAIL_TIMEOUT)
-
-   # Preview the saved mail settings with a longer timeout.
-   saved = {"EMAIL_PORT": "587"}
-   preview = EmailConfig.get_config(persisted=saved, overrides={"EMAIL_TIMEOUT": 90})
+   config = SiteConfig.get_config()
    ```
 
    ```mermaid
    flowchart LR
-       A[Defaults] --> B[INI file or saved values]
-       B --> C[Overrides]
+       A[Defaults] --> B[INI file or database record]
+       B --> C[Explicit overrides]
        C --> D[Environment variables]
        D --> E[Validated settings]
    ```
@@ -68,7 +65,7 @@
 
 Pass `form.config_groups(runtime_config)` as `plugin_groups` when including
 [the settings grid](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/templates/django_abx_config/plugin_config_grid.html).
-The grid shows primary settings first. The user expands **Advanced** to edit the remaining fields.
+Keep common settings visible and put less frequent choices under **Advanced**.
 Pass `section_template` to render a custom list of fields. Override `links` to add links for the current group.
 
 ### `config_field_sections.html`
@@ -87,38 +84,42 @@ Read an INI file into a single dictionary of settings, with uppercase keys.
 
 [`from django_abx_config.configset import render_config_file_content`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/configset.py#L61)
 
-Call before saving settings to disk. The supplied function picks a section for each key. Write the returned INI
-text to the file your application loads.
+Choose a section for each setting and write the resulting INI text to the application’s configuration file.
 
 ### `BaseConfigSet`
 
 [`from django_abx_config.configset import BaseConfigSet`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/configset.py#L161)
 
-Define a subclass with typed fields and defaults. Call [`get_config()`](#baseconfigsetget_config) at startup or when settings change. Each
-call builds a new validated object, so code holding an earlier object keeps its previous values.
+Declare the allowed values and defaults once. Call [`get_config()`](#baseconfigsetget_config) again to read changes.
 
 - `load_from_file()` reads INI by default. Override it for [JSON settings](https://github.com/ArchiveBox/django-abx-config/blob/main/tests/test_core_config.py#L142).
 - Declare `x-aliases` in `properties` to accept an existing setting name alongside a new one.
 - `find_config_source()` follows aliases and matching fallback values. Pass the sources in priority order.
 
 ```python
-sources = (("Environment", EmailConfig.environment_config()), ("Database", saved))
-current = EmailConfig.get_config(persisted=saved)
-source = EmailConfig.find_config_source("EMAIL_PORT", current, sources)
+sources = (
+    ("Environment", SiteConfig.environment_config()),
+    ("File", SiteConfig.load_from_file(SiteConfig.config_path)),
+)
+source = SiteConfig.find_config_source("TIME_ZONE", config, sources)
 ```
 
 #### `BaseConfigSet.get_config`
 
-Start with `persisted` values or read the configured file if that argument is omitted. Apply overrides, then
-environment variables. Even an empty persisted dictionary takes precedence over the file.
+Pass database values as `persisted` or omit it to read the file.
+
+**Priority** · Environment variables → `overrides` → database or file → defaults
 
 ### `ConfigFormMixin`
 
 [`from django_abx_config.forms import ConfigFormMixin`](https://github.com/ArchiveBox/django-abx-config/blob/main/django_abx_config/forms.py#L111)
 
-Mix this into a Django form to edit settings for one record. Supply field definitions in `settings_schemas()`
-and inherited values in `resolve_settings()`. On display, `config_groups()` builds the controls. On submission,
-save the dictionary returned by [`merge_settings()`](#configformmixinmerge_settings).
+Add a settings editor to a Django form.
+
+- `settings_schemas()` lists the options for each panel.
+- `resolve_settings()` determines which values apply to the record.
+- `config_groups()` prepares the panels for display.
+- Save the result of [`merge_settings()`](#configformmixinmerge_settings) on the record.
 
 - Map setting names to environment variables with `environment_keys` to show their source and keep them out of form updates.
 - Set `x-advanced` to move a control into **Advanced** or `writeOnly` to mask a sensitive value.
@@ -126,5 +127,4 @@ save the dictionary returned by [`merge_settings()`](#configformmixinmerge_setti
 
 #### `ConfigFormMixin.merge_settings`
 
-Apply submitted edits to a copy of the saved overrides. Unchanged settings continue to follow inherited defaults
-when those defaults change.
+Resetting an option removes its saved value so future changes to the default apply automatically.
